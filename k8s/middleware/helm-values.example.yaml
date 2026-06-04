@@ -1,0 +1,17 @@
+postgres:
+  database: postgres
+  password: REPLACE_WITH_POSTGRES_PASSWORD
+  nodePort: true
+  storage: 8Gi
+
+redis:
+  password: REPLACE_WITH_REDIS_PASSWORD
+  nodePort: true
+  storage: 8Gi
+
+rabbitmq:
+  username: user
+  password: REPLACE_WITH_RABBITMQ_PASSWORD
+  nodePort: true
+  storage: 8Gi
+

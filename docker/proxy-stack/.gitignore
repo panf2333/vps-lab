@@ -1,0 +1,6 @@
+stack.env
+config/sing-box.json
+certs/
+subscriptions/*
+!subscriptions/.gitkeep
+

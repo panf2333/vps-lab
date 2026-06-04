@@ -1,0 +1,111 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: proxy
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: xray-reality-secret
+  namespace: proxy
+type: Opaque
+stringData:
+  client-id: "REPLACE_WITH_VLESS_UUID"
+  private-key: "REPLACE_WITH_REALITY_PRIVATE_KEY"
+  short-id: "REPLACE_WITH_SHORT_ID"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: xray-config-template
+  namespace: proxy
+data:
+  config.template.json: |
+    {
+      "log": { "loglevel": "warning" },
+      "inbounds": [
+        {
+          "listen": "0.0.0.0",
+          "port": 24443,
+          "protocol": "vless",
+          "settings": {
+            "clients": [
+              {
+                "id": "${CLIENT_ID}",
+                "flow": "xtls-rprx-vision"
+              }
+            ],
+            "decryption": "none"
+          },
+          "streamSettings": {
+            "network": "tcp",
+            "security": "reality",
+            "realitySettings": {
+              "show": false,
+              "dest": "www.cloudflare.com:443",
+              "xver": 0,
+              "serverNames": ["www.cloudflare.com"],
+              "privateKey": "${REALITY_PRIVATE_KEY}",
+              "shortIds": ["${SHORT_ID}"]
+            }
+          }
+        }
+      ],
+      "outbounds": [
+        { "protocol": "freedom", "tag": "direct" },
+        { "protocol": "blackhole", "tag": "block" }
+      ]
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: xray-reality
+  namespace: proxy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: xray-reality
+  template:
+    metadata:
+      labels:
+        app: xray-reality
+    spec:
+      containers:
+        - name: xray
+          image: ghcr.io/xtls/xray-core:latest
+          command:
+            - sh
+            - -lc
+            - |
+              sed \
+                -e "s|\${CLIENT_ID}|$CLIENT_ID|g" \
+                -e "s|\${REALITY_PRIVATE_KEY}|$REALITY_PRIVATE_KEY|g" \
+                -e "s|\${SHORT_ID}|$SHORT_ID|g" \
+                /etc/xray/config.template.json > /tmp/config.json
+              exec xray run -config /tmp/config.json
+          env:
+            - name: CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: xray-reality-secret
+                  key: client-id
+            - name: REALITY_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: xray-reality-secret
+                  key: private-key
+            - name: SHORT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: xray-reality-secret
+                  key: short-id
+          volumeMounts:
+            - name: config-template
+              mountPath: /etc/xray/config.template.json
+              subPath: config.template.json
+      volumes:
+        - name: config-template
+          configMap:
+            name: xray-config-template
